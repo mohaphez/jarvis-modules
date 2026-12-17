@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
   "id": "timer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Timer",
-  "summary": "Waits for a short local countdown and reports its expiry.",
+  "summary": "Waits for an approved local countdown of up to 24 hours and reports its expiry.",
   "engine": { "minimum": "0.1.0", "below": "0.2.0" },
   "skills": [],
   "capabilities": [
@@ -14,10 +14,10 @@
       "id": "timer",
       "transport": { "type": "stdio", "command": "timer.py", "args": [] },
       "tools": [
-        { "name": "start_timer", "capability": "timer", "summary": "Wait for 1 to 45 seconds and report when the countdown ends." }
+        { "name": "start_timer", "capability": "timer", "summary": "Wait for 1 to 86400 seconds and report when the countdown ends." }
       ]
     }
   ],
   "settings": [],
-  "limits": { "callTimeoutSeconds": 60, "maxResultBytes": 1024, "maxConcurrentCalls": 1 }
+  "limits": { "callTimeoutSeconds": 86460, "maxResultBytes": 1024, "maxConcurrentCalls": 1 }
 }

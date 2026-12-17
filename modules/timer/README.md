@@ -1,7 +1,8 @@
 # Timer
 
-Timer 0.1.0 is an optional external module for Jarvis engine 0.1.x. It waits
-locally for a short countdown and returns an expiry receipt. It does not play
+Timer 0.2.0 is an optional external module for Jarvis engine 0.1.x with support
+for explicitly bounded independent jobs. It waits locally for an approved
+countdown of up to 24 hours and returns an expiry receipt. It does not play
 sound, send a desktop notification, read a transcript, access files or use the
 network. The host owns approval, job retention and any later alert.
 
@@ -21,13 +22,16 @@ The exact arguments for a 30-second countdown are:
 {"seconds":"30"}
 ```
 
-`seconds` is a required ASCII decimal **string**, one of `"1"` through `"45"`.
+`seconds` is a required ASCII decimal **string**, from `"1"` through `"86400"`.
 There are no other arguments. Numbers, leading zeros, signs, whitespace,
 fractions, non-ASCII digits and extra fields are refused without starting a
-countdown. The server derives discovery's string enum and call validation from
-one range in `timer.py`. The string shape also fits the independent-job input
-contract. The manifest allows one concurrent call, a 60-second timeout and a
-1,024-byte result. A lower host limit still applies.
+countdown. Discovery describes a one-to-five-character string; `timer.py`
+validates its ASCII digits and numeric ceiling before creating a countdown.
+The string shape also fits the independent-job input contract. The manifest
+allows one concurrent call, an 86,460-second ceiling and a 1,024-byte result.
+The trusted host must explicitly request and approve a deadline based on the
+exact duration plus bounded setup and delivery time. A lower host limit still
+applies; the manifest does not extend ordinary session work or approval time.
 
 ## Protocol and lifecycle
 
@@ -96,7 +100,7 @@ action or another tool.
 
 ## Verification and next gate
 
-Checked on 17 December 2026 against engine SDK revision
+Historical verification for Timer 0.1.0 on 17 December 2026 used engine SDK revision
 `dab8ca562dc0e3731323a4ead8db6b2a5bbb65e5`, on Linux with Python 3.14.10 and
 Node 22.22.3. Synthetic verification through the actual `ModuleLauncher`
 sandbox and existing MCP client passed. A real 30-second call returned one
@@ -122,6 +126,10 @@ these files. The next acceptance journey installs this external module, approves
 the exact Timer action, ends voice while the app stays open, and checks that
 the host delivers one alert at expiry on consented hardware.
 
-Extend the accepted duration in `SECONDS` only after reviewing the manifest
+Version 0.2.0 changes the argument schema and therefore requires a new artifact
+pin and discovery fingerprint. A short elapsed receipt verifies the process
+path; a 24-hour wall-clock countdown remains unverified.
+
+Extend the accepted duration in `MAX_SECONDS` only after reviewing the manifest
 timeout and the host's deadline policy. Recheck discovery fingerprints and
 independent-job callers whenever the schema or result contract changes.

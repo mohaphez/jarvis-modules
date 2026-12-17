@@ -4,6 +4,7 @@
 import json
 import math
 import os
+import re
 import select
 import time
 from dataclasses import dataclass
@@ -11,14 +12,15 @@ from enum import Enum, auto
 
 type RequestId = int | str
 
-SECONDS = tuple(str(value) for value in range(1, 46))
+MAX_SECONDS = 86_400
+SECONDS = re.compile(r"[1-9][0-9]{0,4}")
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 MAX_FRAME_BYTES = 256 * 1024
 MAX_REQUESTS = 4096
 MAX_SAFE_INTEGER = 9_007_199_254_740_991
 INPUT_SCHEMA = {
     "type": "object",
-    "properties": {"seconds": {"type": "string", "enum": SECONDS}},
+    "properties": {"seconds": {"type": "string", "minLength": 1, "maxLength": 5}},
     "required": ["seconds"],
     "additionalProperties": False,
 }
@@ -157,7 +159,7 @@ class TimerServer:
         result(request_id, {
             "protocolVersion": params["protocolVersion"],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "timer", "version": "0.1.0"},
+            "serverInfo": {"name": "timer", "version": "0.2.0"},
         })
 
     def notify(self, method: str, params: object) -> None:
@@ -190,7 +192,7 @@ class TimerServer:
         seconds = params["arguments"]["seconds"]
         meta = params.get("_meta", {})
         if (
-            not isinstance(seconds, str) or seconds not in SECONDS
+            not isinstance(seconds, str) or SECONDS.fullmatch(seconds) is None or int(seconds) > MAX_SECONDS
             or not isinstance(meta, dict) or set(meta) - {"progressToken"}
             or "progressToken" in meta and not valid_token(meta["progressToken"])
         ):
