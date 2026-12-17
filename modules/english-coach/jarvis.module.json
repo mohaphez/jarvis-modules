@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "english-coach",
+  "version": "0.1.0",
+  "name": "English Coach",
+  "summary": "Opt-in English conversation or practice with words supplied by the learner.",
+  "engine": { "minimum": "0.1.0", "below": "0.2.0" },
+  "skills": [
+    {
+      "id": "coach",
+      "path": "skills/coach.md",
+      "summary": "Use only when the learner chooses English practice; support conversation or supplied-word exercises."
+    }
+  ],
+  "capabilities": [],
+  "mcpServers": [],
+  "settings": [],
+  "limits": {
+    "callTimeoutSeconds": 10,
+    "maxResultBytes": 16384,
+    "maxConcurrentCalls": 1
+  }
+}

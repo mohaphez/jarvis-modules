@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "example.skill",
+  "version": "0.1.0",
+  "name": "Plain-language summary",
+  "summary": "Summarize text supplied in the current conversation when the user asks.",
+  "engine": { "minimum": "0.1.0", "below": "0.2.0" },
+  "skills": [
+    {
+      "id": "overview",
+      "path": "skills/overview.md",
+      "summary": "Use when the user asks for a short plain-language summary of supplied text."
+    }
+  ],
+  "capabilities": [],
+  "mcpServers": [],
+  "settings": [],
+  "limits": {
+    "callTimeoutSeconds": 10,
+    "maxResultBytes": 16384,
+    "maxConcurrentCalls": 1
+  }
+}
