@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "text-stats",
+  "version": "0.1.0",
+  "name": "Text Stats",
+  "summary": "Counts words and characters in one bounded piece of text entirely on this computer.",
+  "engine": { "minimum": "0.1.0", "below": "0.2.0" },
+  "skills": [],
+  "capabilities": [
+    { "id": "text-stats", "kind": "local", "summary": "Count words and characters in supplied text without device, file or network access." }
+  ],
+  "mcpServers": [
+    {
+      "id": "text-stats",
+      "transport": { "type": "stdio", "command": "text_stats.py", "args": [] },
+      "tools": [
+        { "name": "analyze_text", "capability": "text-stats", "summary": "Count words and characters in 1 to 300 characters of text." }
+      ]
+    }
+  ],
+  "settings": [],
+  "limits": { "callTimeoutSeconds": 10, "maxResultBytes": 1024, "maxConcurrentCalls": 1 }
+}
