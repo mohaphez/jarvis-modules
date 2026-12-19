@@ -1,135 +1,118 @@
-# Timer
+# Timer 0.3.0
 
-Timer 0.2.0 is an optional external module for Jarvis engine 0.1.x with support
-for explicitly bounded independent jobs. It waits locally for an approved
-countdown of up to 24 hours and returns an expiry receipt. It does not play
-sound, send a desktop notification, read a transcript, access files or use the
-network. The host owns approval, job retention and any later alert.
+Timer is an independent local countdown module and the first implementation of the
+versioned `jarvis.local-actions/1` contract. Its own SQLite store is authoritative for
+timers, stable ids, titles, alarms, events and idempotency. The standalone service uses Python, private local storage and Linux `pw-cat` for audible alarms.
+It works without Jarvis, an account or a network connection.
 
-## Contract
+## Standalone use
 
-[jarvis.module.json](jarvis.module.json) declares module `timer`, server `timer`
-and the single tool `start_timer`. [timer.py](timer.py) is its executable stdio
-server. It requires Linux and `/usr/bin/python3` version 3.12 or later, with only
-the standard library. Keep its executable bit. Its isolated interpreter ignores
-Python environment variables and user packages. No dependencies or settings are
-required. The manifest requests only capability `timer` of kind `local`.
-Installing or discovering it grants no permission to call it.
+`timer.py` is also a small command-line client and detached local service. State lives in
+`--state-dir DIR` (default `$XDG_STATE_HOME/jarvis-timer` or `$HOME/.local/state/jarvis-timer`);
+the first command safely starts one owner-only background service:
 
-The exact arguments for a 30-second countdown are:
-
-```json
-{"seconds":"30"}
+```sh
+timer.py start 5m --title Tea --sound chime --idempotency-key tea-1
+timer.py start 90s --title Eggs --sound bell --idempotency-key eggs-1
+timer.py list
+timer.py status "$TIMER_ID"
+timer.py cancel "$TIMER_ID"
+timer.py completed
+timer.py events
+timer.py stop
 ```
 
-`seconds` is a required ASCII decimal **string**, from `"1"` through `"86400"`.
-There are no other arguments. Numbers, leading zeros, signs, whitespace,
-fractions, non-ASCII digits and extra fields are refused without starting a
-countdown. Discovery describes a one-to-five-character string; `timer.py`
-validates its ASCII digits and numeric ceiling before creating a countdown.
-The string shape also fits the independent-job input contract. The manifest
-allows one concurrent call, an 86,460-second ceiling and a 1,024-byte result.
-The trusted host must explicitly request and approve a deadline based on the
-exact duration plus bounded setup and delivery time. A lower host limit still
-applies; the manifest does not extend ordinary session work or approval time.
+`--sound chime|bell|off` selects one generated fixed bounded tone pattern per timer; `off`
+is silent (`--alarm off` remains an equivalent silent choice). On Linux the standalone
+service plays the selected sound through the fixed `/usr/bin/pw-cat` (or `pw-cat` found on
+the owner PATH) playback invocation with fixed arguments and no shell, bounded to under one
+second and a short child timeout. A missing/failed player records one `timer.alarm_failed`
+event and a delivery file with `delivered: false` when the sink is writable without retrying; a duplicate/restarted
+service never rings a claimed or delivered completion twice. Tests use a private fake
+`pw-cat` that records bounded PCM bytes/hash/peak; no owner audio or device is touched.
 
-## Protocol and lifecycle
+Every command accepts `--json` and `--state-dir DIR`. Durations are `1s` through `24h`,
+plain seconds, or combinations such as `1h30m`. Names are optional printable Unicode titles
+up to 80 code points/320 UTF-8 bytes (controls/format characters refused); duplicate titles
+are separate timers with distinct ids. Starting returns an immediate accepted receipt and
+exits; the detached service keeps running without a terminal, Jarvis or voice. Another
+invocation sees the same state. `list --active`, `list --completed`, and `completed [id]`
+inspect stored records. MCP list/events pages are bounded to 8 records and a 6,000-byte
+wire-result budget (measured on both escaped-ASCII and UTF-8 JSON) with `nextCursor`/
+`nextAfter` so all active timers remain reachable even behind completed history; the CLI
+walks pages internally. Remaining time uses a
+monotonic clock while the service runs and a persisted wall-clock deadline for recovery.
+At most 32 pending timers and 256 stored timers are kept; events and idempotency receipts
+are bounded (512 each).
 
-Messages are UTF-8 JSON-RPC 2.0, one object per newline. The server accepts
-`initialize`, `notifications/initialized`, `tools/list`, `tools/call`,
-`notifications/cancelled` and `ping`. It supports protocol versions `2025-11-25`,
-`2025-06-18` and `2025-03-26`. Initialization must finish before discovery or
-calls. The tool schema is strict and has no cursor or additional properties.
+Start and cancel are idempotent by `--idempotency-key`: repeating the same key and
+arguments returns the original receipt without a second effect; reusing a key for
+different arguments is refused. Missing ids are refused, cancelling an elapsed timer is
+refused, and cancelling an already cancelled timer is an accepted no-op.
 
-For example, send initialization, wait for its response, then send the
-initialized notification and discovery request in order:
+### Alarms and recovery
 
-```json
-{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"example-client","version":"0.1.0"}}}
-{"jsonrpc":"2.0","method":"notifications/initialized"}
-{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
-```
+With `--alarm on` (the default), completion writes exactly one atomic delivery file
+`alarm-<eventId>.json` into `--alarm-sink-dir DIR` (default `<state-dir>/alarms`) using
+`O_EXCL`; a duplicate or restarted service cannot ring twice. With `--alarm off`, no
+delivery file is written. `timer events` shows bounded progress and terminal events. If
+the service is stopped or killed while a timer is pending, alarms do not fire while it is
+stopped: the next start recovers the persisted deadline, marks overdue timers elapsed
+and attempts any pending alarm delivery once. A failed sink records a failure event without a second attempt.
+Timer retires its default alarm receipts with the oldest completed records as the 256-timer
+limit is reached. Files exported to an explicit external sink are managed by its owner. No system service or
+autostart is installed.
 
-After discovery, start the countdown:
+The service uses an owner-only state directory (0700), an owner-only Unix socket (0600),
+and a single-owner `flock` acquired before SQLite state open/recovery; a second service
+exits without touching the owner's socket or pid. The lock file is retained (never
+unlinked while live or after stop). Requests are bounded JSON frames with an exact protocol
+version, action and argument object; malformed or version-mismatched requests are refused.
+`stop` acknowledges, waits boundedly for the service to release its lock and remove its
+own socket/pid, and never unlinks a live lock/socket/pid on timeout. Stale sockets and pid
+files from a dead owner are removed only while holding the exclusive lock.
 
-```json
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"start_timer","arguments":{"seconds":"30"}}}
-```
+## MCP and the shared contract
 
-Only after at least 30 seconds of monotonic elapsed time does request 3 return:
+With no positional CLI command, `timer.py` runs an isolated stdio MCP server
+(`python3 -I`) whose working directory is its private state directory. Initialization
+advertises experimental capability `jarvis.local-actions/1`; every tool schema requires
+`"contract": "jarvis.local-actions/1"`. The declared actions are:
 
-```json
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Timer finished."}],"structuredContent":{"status":"elapsed","seconds":"30"},"isError":false}}
-```
+- `timer.describe` — action catalogue and summaries.
+- `timer.start` — `seconds`, optional printable Unicode `title`, `alarm: "on"|"off"`,
+  optional `sound: "chime"|"bell"|"off"`, required `idempotencyKey`; returns an immediate
+  accepted/receipt with stable timer id. `sound: "off"`/`alarm: "off"` is silent.
+- `timer.list` — optional `includeCompleted`, `limit` (1–8) and `cursor` (exclusive
+  `created_order` upper bound), returning `timers` and optional `nextCursor` within budget.
+  With `includeCompleted: false`, only pending timers are queried so active timers behind
+  completed history remain directly reachable.
+- `timer.status` — one timer by stable `timerId`.
+- `timer.cancel` — idempotent cancel by `timerId` and `idempotencyKey`.
+- `timer.events` — bounded durable events after `after` sequence cursor, optional `limit`
+  (1–8), `includeAcked`; returns `events` and `nextAfter` within budget for reconciliation.
+- `timer.ack` — acknowledge up to 32 event ids, marking matching alarm reminders delivered.
 
-There is no early success or alarm after the call returns. An optional
-`params._meta.progressToken` requests exactly one `notifications/progress` at
-confirmed start, with that token, `progress: 0` and numeric `total: 30`.
-Without a token the server sends no progress. A progress event acknowledges
-start and does not prove expiry.
+Receipts and events carry the contract, module id/version, action, state and correlation
+ids. `tools/call` returns `isError: false` only for accepted receipts; refusals use
+`isError: true` with a safe `code`. Accepted starts, cancellations and completions emit
+`notifications/jarvis.local-actions/1.event`; the terminal completion event is also
+persisted for reconciliation across disconnect. The MCP server never writes alarm files
+itself: the trusted host owns one local cue and acknowledgement for each event, and
+must deduplicate by event id and reconcile with `timer.status`/`timer.events` after a
+lost response or reconnect. Request ids are remembered for replay protection, duplicate
+frames are dropped, and malformed frames or messages end or refuse safely.
 
-While a countdown is active, another distinct call returns `isError: true`
-with status `busy`, leaving the first deadline unchanged. A cancellation such as
-the following clears request 3 and answers it promptly with `isError: true`
-and status `cancelled`. It will never subsequently return `elapsed`.
+## Verification scope
 
-```json
-{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":3}}
-```
-
-A wrong cancellation ID has no effect. Every request ID is remembered until
-process exit. Duplicate and replayed IDs are silently dropped, including a
-duplicate of the active call, so they cannot create a second timer or a second
-response with the same ID. IDs are nonnegative safe integers or printable
-strings up to 128 characters. After 4,096 distinct requests the process closes
-instead of evicting replay protection. A fresh process has no previous ledger
-and never resumes a countdown. The host must not retry an uncertain call.
-
-Input frames are limited to 256 KiB excluding the newline. Oversized frames
-close the process. Malformed JSON, duplicate object keys and non-finite numbers
-are rejected. Output backpressure closes the process instead of blocking
-cancellation. EOF exits promptly, including mid-countdown; a partial final
-frame is discarded. The host also enforces its sandbox lifetime, session end
-and forced termination. No countdown or request data is saved to disk or logged.
-
-A job's terminal status describes its exchange with the host. A successful
-exchange can still contain `isError: true`. Treat only `isError: false` with
-`structuredContent.status: "elapsed"` and the matching `seconds` as an expiry
-receipt. All module output remains untrusted data and cannot authorize a UI
-action or another tool.
-
-## Verification and next gate
-
-Historical verification for Timer 0.1.0 on 17 December 2026 used engine SDK revision
-`dab8ca562dc0e3731323a4ead8db6b2a5bbb65e5`, on Linux with Python 3.14.10 and
-Node 22.22.3. Synthetic verification through the actual `ModuleLauncher`
-sandbox and existing MCP client passed. A real 30-second call returned one
-expiry receipt after 30.029 seconds, with no result at one second and no
-unsolicited progress. Cancellation returned in under two milliseconds, kept
-the connection usable and produced no later expiry. Overlap, wrong IDs,
-replay, malformed arguments, framing limits, EOF and forced termination also
-passed. Every launched sandbox exited. Python 3.12 and 3.13 compatibility
-has not been verified by running those interpreters.
-
-To repeat the synthetic journey, validate the manifest with the SDK, launch
-the module through `ModuleLauncher`, and connect the existing MCP client.
-Verify discovery, a real 30-second call without early success,
-correlated progress, overlap, replay, cancellation, EOF and forced shutdown in
-an isolated synthetic session. The expected cancellation response arrives
-before the client's one-second cancellation grace and produces no later expiry.
-Validate malformed arguments without a countdown, then close the sandbox and
-check that no process remains.
-
-Installed CLI, catalog installation, permissions UI, spoken requests and
-physical alerts require separate integration checks. They are not delivered by
-these files. The next acceptance journey installs this external module, approves
-the exact Timer action, ends voice while the app stays open, and checks that
-the host delivers one alert at expiry on consented hardware.
-
-Version 0.2.0 changes the argument schema and therefore requires a new artifact
-pin and discovery fingerprint. A short elapsed receipt verifies the process
-path; a 24-hour wall-clock countdown remains unverified.
-
-Extend the accepted duration in `MAX_SECONDS` only after reviewing the manifest
-timeout and the host's deadline policy. Recheck discovery fingerprints and
-independent-job callers whenever the schema or result contract changes.
+`timer.py` compiles and runs on the isolated Linux Python used here (3.12 or later
+standard library). Direct module journeys cover concurrent named timers, distinct alarms,
+immediate acknowledgement, cross-process state, monotonic remaining time, duplicate
+titles, invalid and over-limit durations, wrong-version/malformed local clients, alarm
+sink exclusivity, idempotent retries and conflicts, cancellation, stop/restart and
+kill recovery, event replay/acknowledgement and protocol rejection. Sandbox journeys
+through the engine's bwrap `ModuleLauncher` and shared `LocalActionsSession` cover
+discovery, full action schemas, immediate receipts, duplicate/lost/reconnect
+reconciliation, typed refusal of unknown versions and Text Stats as a second consumer.
+Physical audio, desktop notifications, real 24-hour wall-clock expiry and escalation to
+a system service remain unverified and uninstalled by design.

@@ -1,18 +1,38 @@
-# Text Stats 0.1.0
+# Text Stats 0.2.0
 
-This local MCP module counts words and characters in one bounded piece of text. It requests
-only the `text-stats` capability of kind `local`, declares one stdio server and one tool
-(`analyze_text`), and needs no account, network, file, device or background process.
+Text Stats counts words and characters in one bounded piece of text. It is the second
+consumer of the shared `jarvis.local-actions/1` contract and requests only the
+`text-stats` capability of kind `local`. It needs no account, network, device, file
+permission or background service; its private working directory may hold a bounded
+SQLite idempotency store.
 
-- Input: exactly `{ "text": string }`, 1–300 printable characters.
-- Result: exactly `{ "words": non-negative integer, "characters": non-negative integer }`.
-- Refusals: invalid request, busy or cancelled; the module never echoes the supplied text.
+## Actions
 
-Install and enable the pinned artifact, approve its local capability, then use a host that
-recognizes the reviewed Text Stats adapter. Hands-free English speech such as “Count the
-words in hello world” and the typed `wordcount <text>` owner command both follow the same
-bounded independent-job path. Installation grants no authority; the host checks current
-review, capability approval, desktop policy and run mode for each request.
+The MCP server (`python3 -I text_stats.py`) advertises experimental capability
+`jarvis.local-actions/1`, and every action schema requires that exact `contract` value:
 
-The module source is reviewed with the engine's module validator and packed with the SDK.
-Changing its bytes requires a new module version, digest, explicit upgrade and reapproval.
+- `text_stats.describe` — action catalogue.
+- `text_stats.analyze` — `{ "contract": "jarvis.local-actions/1", "text": string,
+  "idempotencyKey": string }`; counts 1–300 printable characters and returns an immediate
+  receipt with `requestId` and `{ "words", "characters" }`. The module never echoes the
+  supplied text.
+- `text_stats.status` — `{ "contract", "idempotencyKey" }`; reads the saved result for
+  reconciliation.
+
+Receipts and terminal events follow the same bounded request/receipt/event path as Timer.
+Repeating an idempotency key with identical arguments returns the stored receipt and
+never counts or notifies twice; reusing a key with different arguments is refused with
+`idempotency_conflict`, and a missing key is refused with `not_found`. Unknown contract
+versions, malformed input, oversized text and extra fields are refused without an
+effect. A successful analysis emits one `notifications/jarvis.local-actions/1.event`
+terminal event; the host deduplicates by `eventId`. Idempotency state is bounded to 512
+keys and persists in the private work directory across process restarts if available,
+with a bounded in-memory fallback.
+
+Install and enable the pinned artifact, approve its local `text-stats` capability, then
+use a host that recognizes the reviewed Text Stats adapter (typed `wordcount <text>` or
+the curated English phrase “Count the words in …”). Installation grants no authority;
+the host checks current review, capability approval, desktop policy and run mode for each
+request. Changing bytes requires a new module version, digest and explicit upgrade with
+reapproval. The module source is validated with the engine module validator and packed
+with the SDK.

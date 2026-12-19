@@ -1,23 +1,52 @@
 {
   "manifestVersion": 1,
   "id": "text-stats",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Text Stats",
-  "summary": "Counts words and characters in one bounded piece of text entirely on this computer.",
-  "engine": { "minimum": "0.1.0", "below": "0.2.0" },
+  "summary": "Counts words and characters locally with versioned request receipts and reconciliation.",
+  "engine": {
+    "minimum": "0.1.0",
+    "below": "0.2.0"
+  },
   "skills": [],
   "capabilities": [
-    { "id": "text-stats", "kind": "local", "summary": "Count words and characters in supplied text without device, file or network access." }
+    {
+      "id": "text-stats",
+      "kind": "local",
+      "summary": "Count words and characters in supplied text through the shared local-actions contract using a private owner-only module work directory for bounded idempotency receipts, with no network, account or device access."
+    }
   ],
   "mcpServers": [
     {
       "id": "text-stats",
-      "transport": { "type": "stdio", "command": "text_stats.py", "args": [] },
+      "transport": {
+        "type": "stdio",
+        "command": "text_stats.py",
+        "args": []
+      },
       "tools": [
-        { "name": "analyze_text", "capability": "text-stats", "summary": "Count words and characters in 1 to 300 characters of text." }
+        {
+          "name": "text_stats.describe",
+          "capability": "text-stats",
+          "summary": "Describe the Text Stats local-actions contract and actions."
+        },
+        {
+          "name": "text_stats.analyze",
+          "capability": "text-stats",
+          "summary": "Count words and characters once for one idempotency key and return a bounded receipt."
+        },
+        {
+          "name": "text_stats.status",
+          "capability": "text-stats",
+          "summary": "Read the saved result for one idempotency key for reconciliation."
+        }
       ]
     }
   ],
   "settings": [],
-  "limits": { "callTimeoutSeconds": 10, "maxResultBytes": 1024, "maxConcurrentCalls": 1 }
+  "limits": {
+    "callTimeoutSeconds": 10,
+    "maxResultBytes": 4096,
+    "maxConcurrentCalls": 1
+  }
 }

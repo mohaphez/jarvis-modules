@@ -1,23 +1,72 @@
 {
   "manifestVersion": 1,
   "id": "timer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": "Timer",
-  "summary": "Waits for an approved local countdown of up to 24 hours and reports its expiry.",
-  "engine": { "minimum": "0.1.0", "below": "0.2.0" },
+  "summary": "Independent local timers with stable ids, named concurrent countdowns, bounded local sound choice and alarm receipts.",
+  "engine": {
+    "minimum": "0.1.0",
+    "below": "0.2.0"
+  },
   "skills": [],
   "capabilities": [
-    { "id": "timer", "kind": "local", "summary": "Wait for an approved number of seconds without device or data access." }
+    {
+      "id": "timer",
+      "kind": "local",
+      "summary": "Run independent local countdowns with private local state and bounded local chime/bell/silent alarm playback through a fixed Linux audio command, without network or account access."
+    }
   ],
   "mcpServers": [
     {
       "id": "timer",
-      "transport": { "type": "stdio", "command": "timer.py", "args": [] },
+      "transport": {
+        "type": "stdio",
+        "command": "timer.py",
+        "args": []
+      },
       "tools": [
-        { "name": "start_timer", "capability": "timer", "summary": "Wait for 1 to 86400 seconds and report when the countdown ends." }
+        {
+          "name": "timer.describe",
+          "capability": "timer",
+          "summary": "Describe the Timer local-actions contract and actions."
+        },
+        {
+          "name": "timer.start",
+          "capability": "timer",
+          "summary": "Accept one local countdown request and return an immediate receipt."
+        },
+        {
+          "name": "timer.list",
+          "capability": "timer",
+          "summary": "List local Timer records and their authoritative state."
+        },
+        {
+          "name": "timer.status",
+          "capability": "timer",
+          "summary": "Read one Timer record by stable id."
+        },
+        {
+          "name": "timer.cancel",
+          "capability": "timer",
+          "summary": "Cancel one pending Timer idempotently."
+        },
+        {
+          "name": "timer.events",
+          "capability": "timer",
+          "summary": "Read bounded progress and terminal events for reconciliation."
+        },
+        {
+          "name": "timer.ack",
+          "capability": "timer",
+          "summary": "Acknowledge delivered local events."
+        }
       ]
     }
   ],
   "settings": [],
-  "limits": { "callTimeoutSeconds": 86460, "maxResultBytes": 1024, "maxConcurrentCalls": 1 }
+  "limits": {
+    "callTimeoutSeconds": 15,
+    "maxResultBytes": 8192,
+    "maxConcurrentCalls": 4
+  }
 }
