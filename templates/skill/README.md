@@ -1,5 +1,12 @@
 # Skill module template
 
+> The engine now separates installed capabilities into a single host inventory and shares
+> executor, independent-job and status helpers across tools. Before releasing a new module or
+> tool, follow the engine's `docs/development/adding-a-tool.md` checklist (lifetime, typed
+> inputs, bounded output, explicit refusals, cancellation, receipts, diagnostics and
+> validation). A module cannot grant itself runtime authority or lower verification rules, and
+> another reviewed tool should not require a new hard-coded model prompt branch.
+
 This is a working permission-free example, `example.skill` 0.1.0, for Jarvis engine
 `>=0.1.0 <0.2.0`. It supplies a [plain-language summary skill](skills/overview.md).
 It is the module-authoring feature record, last checked 17 December 2026.

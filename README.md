@@ -13,3 +13,7 @@ Enabling English Coach makes its instructions available to the host. It does not
 ## Build a module
 
 Start with the [skill module template](templates/skill/README.md) to validate, pack and install a skill in a disposable store.
+
+## Engine integration
+
+A skill module supplies guidance for one explicitly selected session; an independent job tool declares a `local` capability, a stdio server and fixed tools, then runs through the engine's one executor and `IndependentJobRunner` with a durable claim, deadline, cancellation, bounded result and one-time notice. Installation, enable, exact-pin review, capability approval, desktop verification, run authority and provider sharing are separate decisions. Keep tool-specific input canonicalization and receipt validation in the adapter; do not add a separate runner, shell command, arbitrary tool output path or model prompt branch per tool. The engine's host capability inventory reports unavailable reasons (`not_installed`, `disabled`, `pin_mismatch`, `capability_not_approved`, missing desktop verification, provider route unavailable, `no_production_route`), and generic reviewed tools are described to the model from curated inventory entries rather than module text. See the engine guide `docs/development/adding-a-tool.md` for the full checklist and validation journeys, including denial, malformed input, cancellation, lost acknowledgement and restart. Changing reviewed bytes requires a distinct new version and digest, explicit upgrade/reapproval and preserved old pins.
